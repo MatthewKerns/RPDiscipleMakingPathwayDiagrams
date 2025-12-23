@@ -1,12 +1,8 @@
-# RP Disciplemaking Pathway - Diagrams & Design
+# RP Disciplemaking Pathway - Diagrams
 
-This workspace contains visual diagrams and design artifacts for the Redemption Point Disciplemaking Pathway App.
+Architecture, data model, workflow, and UI/UX diagrams for the Redemption Point Disciplemaking Pathway system.
 
-## Source Document
-
-Based on: `TheRP_Pathway-App_Design_withChMtgandDT.docx.pdf`
-
-## Project Overview
+## Overview
 
 An interactive, web-first application that helps people:
 - Understand their spiritual journey
@@ -14,65 +10,85 @@ An interactive, web-first application that helps people:
 - Sign up for waypoints, cohorts, and mentoring
 - Track progress through their journey
 
+## Diagrams (16 Total)
+
+### 01-architecture/ (3 diagrams)
+| Diagram | Source | Export |
+|---------|--------|--------|
+| System Overview | [system-overview.mmd](diagrams/01-architecture/system-overview.mmd) | [SVG](diagrams/01-architecture/exports/system-overview.svg) |
+| Three-System Integration | [three-system-integration.mmd](diagrams/01-architecture/three-system-integration.mmd) | [SVG](diagrams/01-architecture/exports/three-system-integration.svg) |
+| REST API Endpoints | [rest-api-endpoints.mmd](diagrams/01-architecture/rest-api-endpoints.mmd) | [SVG](diagrams/01-architecture/exports/rest-api-endpoints.svg) |
+
+### 02-data-models/ (3 diagrams)
+| Diagram | Source | Export |
+|---------|--------|--------|
+| WordPress Data Model | [wordpress-data-model.mmd](diagrams/02-data-models/wordpress-data-model.mmd) | [SVG](diagrams/02-data-models/exports/wordpress-data-model.svg) |
+| Identity Mapping | [identity-mapping.mmd](diagrams/02-data-models/identity-mapping.mmd) | [SVG](diagrams/02-data-models/exports/identity-mapping.svg) |
+| Sync Strategy | [sync-strategy.mmd](diagrams/02-data-models/sync-strategy.mmd) | [SVG](diagrams/02-data-models/exports/sync-strategy.svg) |
+
+### 03-workflows/ (6 diagrams)
+| Diagram | Source | Export |
+|---------|--------|--------|
+| Guest Signup Journey | [guest-signup-journey.mmd](diagrams/03-workflows/guest-signup-journey.mmd) | [SVG](diagrams/03-workflows/exports/guest-signup-journey.svg) |
+| Member Progress Journey | [member-progress-journey.mmd](diagrams/03-workflows/member-progress-journey.mmd) | [SVG](diagrams/03-workflows/exports/member-progress-journey.svg) |
+| Companion Offer Journey | [companion-offer-journey.mmd](diagrams/03-workflows/companion-offer-journey.mmd) | [SVG](diagrams/03-workflows/exports/companion-offer-journey.svg) |
+| Guest Signup Integration | [guest-signup-integration.mmd](diagrams/03-workflows/guest-signup-integration.mmd) | [SVG](diagrams/03-workflows/exports/guest-signup-integration.svg) |
+| Cohort Registration | [cohort-registration.mmd](diagrams/03-workflows/cohort-registration.mmd) | [SVG](diagrams/03-workflows/exports/cohort-registration.svg) |
+| Companion Matching | [companion-matching.mmd](diagrams/03-workflows/companion-matching.mmd) | [SVG](diagrams/03-workflows/exports/companion-matching.svg) |
+
+### 04-ui-ux/ (3 diagrams)
+| Diagram | Source | Export |
+|---------|--------|--------|
+| Map States | [map-states.excalidraw](diagrams/04-ui-ux/map-states.excalidraw) | [SVG](diagrams/04-ui-ux/exports/map-states.excalidraw.svg) |
+| Responsive Layouts | [responsive-layouts.excalidraw](diagrams/04-ui-ux/responsive-layouts.excalidraw) | [SVG](diagrams/04-ui-ux/exports/responsive-layouts.excalidraw.svg) |
+| Waypoint Panel | [waypoint-panel.excalidraw](diagrams/04-ui-ux/waypoint-panel.excalidraw) | [SVG](diagrams/04-ui-ux/exports/waypoint-panel.excalidraw.svg) |
+
+### 05-phases/ (1 diagram)
+| Diagram | Source | Export |
+|---------|--------|--------|
+| Implementation Timeline | [implementation-timeline.mmd](diagrams/05-phases/implementation-timeline.mmd) | [SVG](diagrams/05-phases/exports/implementation-timeline.svg) |
+
 ## Directory Structure
 
 ```
 .
 ├── diagrams/
-│   ├── 01-architecture/        # System architecture & integration diagrams
-│   ├── 02-data-models/         # Database schemas & entity relationships
-│   ├── 03-workflows/           # User flows & process diagrams
-│   ├── 04-ui-ux/              # Wireframes & interface mockups
-│   └── 05-phases/             # Implementation timelines
-├── docs/                       # Supporting documentation
-└── README.md                   # This file
+│   ├── 01-architecture/     # System architecture & integration
+│   │   └── exports/         # SVG exports
+│   ├── 02-data-models/      # Database schemas & ERDs
+│   │   └── exports/
+│   ├── 03-workflows/        # User flows & sequences
+│   │   └── exports/
+│   ├── 04-ui-ux/            # Wireframes & mockups
+│   │   └── exports/
+│   └── 05-phases/           # Implementation timeline
+│       └── exports/
+├── docs/
+│   └── diagram-index.md     # Detailed diagram catalog
+├── PROGRESS.md
+└── README.md
 ```
 
-## Diagram Priorities
+## Tools
 
-### 🔴 Priority 1: Essential Architecture (Start Here)
-1. System Architecture Overview
-2. Three-System Integration (WordPress + ChMeetings + Disciple.Tools)
-3. User Journey Flows (3 diagrams)
-
-### 🟡 Priority 2: Data Models & Technical
-4. WordPress Data Model (CPTs + Custom Tables)
-5. Identity Resolution & ID Mapping
-6. Integration Workflow Sequences
-
-### 🟢 Priority 3: UI/UX Wireframes
-7. Map Interaction States
-8. Responsive Layouts (Mobile vs Desktop)
-9. Waypoint Detail Panel
-
-### 📊 Priority 4: Process & Timeline
-10. Implementation Phases (MVP → Phase 4)
-11. Sync Strategy Flowchart
-
-## Tools Used
-
-- **Mermaid** - Architecture, flows, ERDs, Gantt charts (`.mmd` files)
-- **Excalidraw** - Wireframes & UI mockups (`.excalidraw` files)
-- **SVG/PNG** - Exported diagrams for documentation
+- **Mermaid** (.mmd) - Architecture, flows, ERDs, sequences, Gantt charts
+- **Excalidraw** (.excalidraw) - UI wireframes & mockups
 
 ## Viewing Diagrams
 
 ### Mermaid Files
-- Use VS Code with Mermaid extension
-- Or paste into https://mermaid.live
-- Or use `mmdc` CLI to generate SVG/PNG
+- VS Code with [Mermaid extension](https://marketplace.visualstudio.com/items?itemName=bierner.markdown-mermaid)
+- Online: [mermaid.live](https://mermaid.live)
+- CLI: `npm install -g @mermaid-js/mermaid-cli && mmdc -i file.mmd -o file.svg`
 
 ### Excalidraw Files
-- Open at https://excalidraw.com
-- Or use VS Code with Excalidraw extension
+- Online: [excalidraw.com](https://excalidraw.com)
+- VS Code with [Excalidraw extension](https://marketplace.visualstudio.com/items?itemName=pomdtr.excalidraw-editor)
 
-## Next Steps
+## Source Document
 
-1. Review diagram priorities in `docs/diagram-index.md`
-2. Start with Priority 1 diagrams in `diagrams/01-architecture/`
-3. Export final versions to respective `exports/` folders
-4. Reference diagrams in main documentation
+Based on: `TheRP_Pathway-App_Design_withChMtgandDT.docx.pdf`
 
-## Contact
+## License
 
 Redemption Point Church - VAY Diocese
