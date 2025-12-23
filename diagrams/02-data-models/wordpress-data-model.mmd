@@ -1,0 +1,175 @@
+%% WordPress Data Model for RP Pathway Plugin
+%% Source: Part 2, Section 3 (Page 7)
+
+erDiagram
+    %% Custom Post Types
+    rp_waypoint ||--o{ rp_waypoint_meta : has
+    rp_pathway ||--o{ rp_pathway_meta : has
+    rp_resource ||--o{ rp_resource_meta : has
+
+    %% Taxonomies
+    rp_waypoint }o--|| rp_stage : categorized_by
+    rp_waypoint }o--|| rp_language : available_in
+    rp_waypoint }o--|| rp_category : belongs_to
+
+    rp_pathway }o--|| rp_language : available_in
+    rp_resource }o--|| rp_language : available_in
+
+    %% Custom Tables - Signups
+    wp_rp_signups ||--o| rp_waypoint : for
+    wp_rp_signups ||--o| wp_rp_cohorts : enrolled_in
+
+    %% Custom Tables - Progress
+    wp_rp_progress ||--|| wp_users : belongs_to
+    wp_rp_progress ||--|| rp_waypoint : tracks
+    wp_rp_progress ||--o| wp_rp_signups : originated_from
+
+    %% Custom Tables - Companion System
+    wp_rp_companion_offers ||--|| wp_users : offered_by
+    wp_rp_companion_offers ||--|| rp_waypoint : for
+
+    wp_rp_matches ||--|| wp_rp_companion_offers : uses
+    wp_rp_matches ||--|| wp_users : seeker
+    wp_rp_matches ||--|| wp_users : companion
+    wp_rp_matches ||--|| rp_waypoint : for
+
+    %% Pathway-Waypoint relationship
+    rp_pathway ||--o{ rp_waypoint : contains
+
+    %% Waypoint-Resource relationship
+    rp_waypoint ||--o{ rp_resource : has
+
+    %% Entity Definitions
+    rp_waypoint {
+        int ID PK
+        string post_title "Waypoint Name"
+        text post_content "Full Explanation"
+        string post_status "publish/draft"
+        datetime post_date
+        int post_author FK
+    }
+
+    rp_waypoint_meta {
+        int meta_id PK
+        int post_id FK
+        string meta_key "short_summary, why_matters, what_to_expect, prerequisites, time_commitment, next_steps"
+        text meta_value
+    }
+
+    rp_pathway {
+        int ID PK
+        string post_title "Track Name"
+        text post_content "Description"
+        string post_status
+    }
+
+    rp_pathway_meta {
+        int meta_id PK
+        int post_id FK
+        string meta_key "waypoint_sequence, difficulty_level"
+        text meta_value
+    }
+
+    rp_resource {
+        int ID PK
+        string post_title "Resource Name"
+        text post_content "Description"
+        string post_status
+    }
+
+    rp_resource_meta {
+        int meta_id PK
+        int post_id FK
+        string meta_key "resource_type, file_url, external_link"
+        text meta_value
+    }
+
+    %% Taxonomies
+    rp_stage {
+        int term_id PK
+        string name "Chair 0, Chair 1, Chair 2, Chair 3, Chair 4"
+        string slug
+    }
+
+    rp_language {
+        int term_id PK
+        string name "English, Vietnamese"
+        string slug "en, vi"
+    }
+
+    rp_category {
+        int term_id PK
+        string name "Gospel, Community, Mission, Leadership"
+        string slug
+    }
+
+    %% Custom Tables
+    wp_rp_signups {
+        int id PK
+        datetime created_at
+        int waypoint_id FK "NULL if general inquiry"
+        int cohort_id FK "NULL if no cohort"
+        string name
+        string email
+        string phone
+        string language "en, vi"
+        text notes
+        string status "pending, contacted, enrolled, archived"
+        int assigned_to FK "wp_users.ID"
+        boolean wants_companion
+        string chmeetings_person_id "External ID"
+    }
+
+    wp_rp_cohorts {
+        int id PK
+        int waypoint_id FK
+        string cohort_name
+        datetime start_date
+        datetime end_date
+        string meeting_schedule
+        string location
+        int leader_id FK "wp_users.ID"
+        int max_participants
+        string status "open, full, in_progress, completed"
+    }
+
+    wp_rp_progress {
+        int id PK
+        int user_id FK "wp_users.ID"
+        int waypoint_id FK
+        string status "not_started, in_progress, completed"
+        datetime started_at
+        datetime completed_at
+        text notes "Personal notes"
+        int signup_id FK "Optional link"
+    }
+
+    wp_rp_companion_offers {
+        int id PK
+        int user_id FK "wp_users.ID"
+        int waypoint_id FK
+        string languages "en, vi, both"
+        json availability_json "Time windows, days"
+        text notes
+        boolean active
+        datetime created_at
+    }
+
+    wp_rp_matches {
+        int id PK
+        int seeker_user_id FK "wp_users.ID, NULL if signup"
+        int signup_id FK "wp_rp_signups.id, NULL if user"
+        int companion_user_id FK "wp_users.ID"
+        int waypoint_id FK
+        string status "pending, active, completed, cancelled"
+        datetime created_at
+        datetime completed_at
+        text notes "Admin notes"
+    }
+
+    wp_users {
+        int ID PK
+        string user_login
+        string user_email
+        string display_name
+    }

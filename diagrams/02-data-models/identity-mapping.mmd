@@ -1,0 +1,110 @@
+%% Identity Resolution & ID Mapping Strategy
+%% Source: Part 4, Section 4.2 (Page 17)
+
+graph TB
+    subgraph "Identity Sources"
+        Guest[Guest Signup<br/>Email + Phone + Name]
+        Member[WordPress User<br/>User ID + Email]
+        ChMPerson[ChMeetings Person<br/>Person ID Canonical]
+        DTContact[Disciple.Tools Contact<br/>Contact ID]
+    end
+
+    subgraph "Deduplication Logic"
+        Dedupe{Deduplication<br/>Strategy}
+        Step1[1. Match by Email<br/>Exact match]
+        Step2[2. Match by Phone<br/>Normalize format first]
+        Step3[3. Match by Name<br/>Fuzzy match Last + First<br/>Same household]
+
+        Dedupe --> Step1
+        Step1 --> |No match| Step2
+        Step2 --> |No match| Step3
+        Step1 --> |Match found| Existing
+        Step2 --> |Match found| Existing
+        Step3 --> |Match found| Existing
+        Step3 --> |No match| CreateNew[Create New Person]
+    end
+
+    subgraph "Mapping Table: Integration Service"
+        MapTable[(ID Mapping Table)]
+
+        MapFields[Fields:<br/>• chmeetings_person_id PK<br/>• dt_contact_id<br/>• wp_user_id nullable<br/>• primary_email<br/>• primary_phone<br/>• normalized_name<br/>• created_at<br/>• last_sync_at<br/>• sync_status]
+
+        MapTable --> MapFields
+    end
+
+    subgraph "ChMeetings Person Record"
+        ChMFields[Person Fields:<br/>• id Canonical ID<br/>• firstName<br/>• lastName<br/>• email<br/>• phone<br/>• household_id<br/>• customFields:<br/>  - preferred_language<br/>  - pathway_stage<br/>  - current_waypoint]
+    end
+
+    subgraph "Disciple.Tools Contact Record"
+        DTFields[Contact Fields:<br/>• ID<br/>• title Name<br/>• contact_email<br/>• contact_phone<br/>• Custom Fields:<br/>  - chmeetings_person_id text<br/>  - preferred_language select<br/>  - rp_waypoint_interest multi<br/>  - rp_pathway_stage select<br/>  - rp_minor_flag boolean]
+    end
+
+    subgraph "WordPress User Optional"
+        WPFields[User Fields:<br/>• ID<br/>• user_login<br/>• user_email<br/>• display_name<br/>• Meta:<br/>  - chmeetings_person_id<br/>  - dt_contact_id]
+    end
+
+    %% Flow: Guest Signup
+    Guest --> Dedupe
+
+    Existing[Existing Person Found]
+    Existing --> MapTable
+    CreateNew --> ChMPerson
+    ChMPerson --> MapTable
+
+    %% Sync to DT
+    MapTable --> DTContact
+    DTContact --> DTFields
+
+    %% ChMeetings as source of truth
+    ChMPerson --> ChMFields
+    ChMFields -.->|"Authoritative for<br/>identity data"| MapTable
+
+    %% Optional WP User link
+    Member --> WPFields
+    WPFields -.->|"Optional<br/>for logged-in features"| MapTable
+
+    %% Bidirectional sync
+    ChMFields <-->|"Webhooks<br/>Person Updated"| MapTable
+    DTFields <-->|"Progress Updates<br/>Write-back"| MapTable
+
+    subgraph "Sync Rules"
+        Rules[Data Flow Rules:<br/><br/>ChMeetings → DT Disciple.Tools:<br/>• Demographics one-way mirror<br/>• Create/update contact<br/>• Link via chmeetings_person_id<br/><br/>DT → ChMeetings:<br/>• Write-back minimal fields<br/>• pathway_stage custom field<br/>• current_waypoint optional<br/><br/>WordPress:<br/>• Optional user link<br/>• Progress stored in WP DB<br/>• References ChM ID]
+    end
+
+    MapTable -.-> Rules
+
+    %% Identity Resolution Example
+    subgraph "Example: Guest 'John Doe' Signs Up"
+        Ex1[Email: john@example.com<br/>Phone: 555-1234<br/>Name: John Doe]
+        Ex2{Check Mapping Table<br/>by email}
+        Ex3[Email match found:<br/>ChMeetings ID: 789]
+        Ex4[Update existing person<br/>Log signup activity]
+        Ex5[Link signup to person 789]
+
+        Ex1 --> Ex2
+        Ex2 -->|Found| Ex3
+        Ex3 --> Ex4
+        Ex4 --> Ex5
+
+        Ex2 -->|Not found| Ex6[Create in ChMeetings<br/>New ID: 999]
+        Ex6 --> Ex7[Add to mapping table]
+        Ex7 --> Ex8[Create DT Contact<br/>with chmeetings_person_id=999]
+    end
+
+    %% Styling
+    classDef source fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+    classDef logic fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef mapping fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+    classDef chm fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef dt fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef wp fill:#e0f2f1,stroke:#00897b,stroke-width:2px
+    classDef example fill:#eeeeee,stroke:#757575,stroke-width:1px
+
+    class Guest,Member,ChMPerson,DTContact source
+    class Dedupe,Step1,Step2,Step3,Existing,CreateNew logic
+    class MapTable,MapFields,Rules mapping
+    class ChMFields chm
+    class DTFields dt
+    class WPFields wp
+    class Ex1,Ex2,Ex3,Ex4,Ex5,Ex6,Ex7,Ex8 example

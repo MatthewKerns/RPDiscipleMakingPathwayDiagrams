@@ -1,0 +1,81 @@
+%% RP Disciplemaking Pathway - System Architecture Overview
+%% Source: Part 1, Design Specifications (Page 2)
+
+graph TB
+    subgraph "Public Interface"
+        Web[RP Website<br/>WordPress + Divi]
+        Map[Interactive Pathway Map<br/>Visual Journey]
+        Guest[Guest/Visitor<br/>Not logged in]
+        Member[Member<br/>Logged in]
+    end
+
+    subgraph "Core Features"
+        WP[Waypoint Details<br/>• Explanation<br/>• Expectations<br/>• Resources<br/>• Prerequisites]
+        Signup[Signup Flow<br/>• Name, Email, Phone<br/>• Language Preference<br/>• Companion Request]
+        Progress[Progress Tracking<br/>• Started/In Progress/Completed<br/>• Personal Notes<br/>• My Next Steps]
+        Cohort[Cohort Management<br/>• Scheduled Sessions<br/>• Enrollment<br/>• Meeting Location]
+    end
+
+    subgraph "Companion/Mentor System"
+        Companion[Companion Offers<br/>• Availability<br/>• Language Match<br/>• Experience]
+        Match[Matching Workflow<br/>• Admin-Assisted<br/>• Rules-Based]
+        Message[Messaging<br/>• Email Notifications<br/>• Follow-up]
+    end
+
+    subgraph "Admin & Backend"
+        Admin[Admin Dashboards<br/>• Signups by Waypoint<br/>• Completion Rates<br/>• Bottlenecks]
+        Export[Data Export<br/>• CSV Reports<br/>• Integration APIs]
+        Track[Pathway Tracks<br/>• New Believer Track<br/>• Leadership Track<br/>• Custom Sequences]
+    end
+
+    subgraph "Data Layer"
+        WPDB[(WordPress DB<br/>Waypoints, Resources,<br/>Signups, Progress)]
+        Integration[Integration Service<br/>Middleware]
+        ChM[(ChMeetings<br/>People Directory)]
+        DT[(Disciple.Tools<br/>Coaching & Notes)]
+    end
+
+    %% User Interactions
+    Guest --> Web
+    Member --> Web
+    Web --> Map
+    Map --> WP
+
+    %% Core Flows
+    WP --> Signup
+    WP --> Progress
+    WP --> Cohort
+
+    %% Companion System
+    WP --> Companion
+    Companion --> Match
+    Match --> Message
+
+    %% Admin
+    Signup --> Admin
+    Progress --> Admin
+    Admin --> Export
+    Admin --> Track
+
+    %% Data Integration
+    Signup --> WPDB
+    Progress --> WPDB
+    Cohort --> WPDB
+    Companion --> WPDB
+
+    WPDB --> Integration
+    Integration --> ChM
+    Integration --> DT
+
+    %% Styling
+    classDef publicInterface fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+    classDef coreFeature fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef companion fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef admin fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef data fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+
+    class Web,Map,Guest,Member publicInterface
+    class WP,Signup,Progress,Cohort coreFeature
+    class Companion,Match,Message companion
+    class Admin,Export,Track admin
+    class WPDB,Integration,ChM,DT data

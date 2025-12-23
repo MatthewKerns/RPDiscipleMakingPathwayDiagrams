@@ -1,0 +1,59 @@
+%% User Journey: Guest Explores & Signs Up
+%% Source: Part 1, Section 6.A (Page 4)
+
+graph TD
+    Start([Guest Visits Website]) --> OpenMap[Open Pathway Map Page]
+
+    OpenMap --> ViewMap{Browse Interactive Map}
+
+    ViewMap --> TapWaypoint[Tap/Click Waypoint<br/>Example: 'Gospel of John']
+
+    TapWaypoint --> DetailPanel[Waypoint Detail Panel Opens]
+
+    DetailPanel --> ReadContent{Read Content}
+
+    ReadContent --> |View Description| Purpose[• Purpose & Why It Matters<br/>• What to Expect<br/>• Prerequisites<br/>• Time Commitment]
+
+    ReadContent --> |View Resources| Resources[• PDFs<br/>• Videos<br/>• Sermon Clips<br/>• Worksheets]
+
+    Purpose --> DecideSignup{Want to Sign Up?}
+    Resources --> DecideSignup
+
+    DecideSignup --> |No| ViewMap
+    DecideSignup --> |Yes| ClickSignup[Click 'Sign Up' Button]
+
+    ClickSignup --> SignupForm[Fill Out Signup Form]
+
+    SignupForm --> FormFields[• Name<br/>• Phone<br/>• Email<br/>• Preferred Language<br/>• Best Contact Method<br/>• Optional: 'I want someone<br/>  to walk with me']
+
+    FormFields --> SubmitForm[Submit Form]
+
+    SubmitForm --> Processing[Processing...]
+
+    Processing --> Confirmation[Confirmation Screen]
+
+    Confirmation --> ThankYou[✓ 'Thank You - We Will Contact You']
+
+    ThankYou --> NextStep[Recommended Next Step Displayed<br/>Example: 'Consider Faith Decisions<br/>or Baptism Prep']
+
+    NextStep --> Options{What Next?}
+
+    Options --> |Explore More| ViewMap
+    Options --> |Sign Up for Next Step| ClickSignup
+    Options --> |Done| End([Exit Website])
+
+    %% Backend Processing (invisible to user)
+    Processing -.-> Backend[Backend:<br/>• Create signup record<br/>• Send confirmation email<br/>• Notify pathway admins<br/>• Optional: Create ChMeetings<br/>  person record]
+
+    %% Styling
+    classDef userAction fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+    classDef content fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef decision fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef success fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef backend fill:#eeeeee,stroke:#757575,stroke-width:1px,stroke-dasharray: 5 5
+
+    class OpenMap,TapWaypoint,DetailPanel,ClickSignup,FormFields,SubmitForm userAction
+    class Purpose,Resources,SignupForm,NextStep content
+    class ViewMap,ReadContent,DecideSignup,Options decision
+    class Confirmation,ThankYou success
+    class Processing,Backend backend

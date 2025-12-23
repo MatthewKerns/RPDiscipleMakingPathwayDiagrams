@@ -1,0 +1,166 @@
+%% Data Sync Strategy - ChMeetings ↔ Disciple.Tools
+%% Source: Part 3, Section 3.6 (Pages 12-13)
+
+graph TB
+    subgraph "Step 1: One-Time Baseline Sync (Initial Setup)"
+        Baseline[Baseline Sync Triggered]
+        Baseline --> ChMQuery[Query ChMeetings API<br/>GET /people<br/>Filter: RP church members]
+
+        ChMQuery --> ChMData[(ChMeetings People Data<br/>All person records)]
+
+        ChMData --> Transform[Transform & Normalize<br/>• Map field names<br/>• Format phone numbers<br/>• Extract custom fields]
+
+        Transform --> MappingTable[(Create Mapping Table<br/>person_id → contact_id)]
+
+        Transform --> DTBulk[Bulk Create in Disciple.Tools<br/>POST /dt-posts/v2/contacts]
+
+        DTBulk --> DTContacts[(DT Contacts Created<br/>with chmeetings_person_id)]
+
+        DTContacts --> UpdateMapping[Update Mapping Table<br/>Store DT contact_id for each person]
+
+        UpdateMapping --> Verify{Verify Sync}
+
+        Verify -->|Success| BaselineComplete[✓ Baseline Complete<br/>All existing people synced]
+        Verify -->|Errors| RetryFailed[Retry Failed Records<br/>Log errors for manual review]
+
+        RetryFailed --> BaselineComplete
+
+        Note1[Note: Run once during setup<br/>or when adding new church]
+        Baseline -.-> Note1
+    end
+
+    subgraph "Step 2: Incremental Updates via Webhooks (Real-time)"
+        Webhook[ChMeetings Webhook Triggered]
+
+        Webhook --> Events{Event Type}
+
+        Events -->|Person Created| PersonCreated[New Person in ChMeetings<br/>Payload: person_id, data]
+        Events -->|Person Updated| PersonUpdated[Person Modified<br/>Payload: person_id, changed_fields]
+        Events -->|Person Deleted| PersonDeleted[Person Removed<br/>Payload: person_id]
+
+        PersonCreated --> Queue1[Enqueue Event<br/>Job Queue]
+        PersonUpdated --> Queue1
+        PersonDeleted --> Queue1
+
+        Queue1 --> ProcessEvent[Integration Service<br/>Process Event]
+
+        ProcessEvent --> Validate[Validate Webhook<br/>• Check secret key<br/>• Verify signature]
+
+        Validate --> FetchLatest[Fetch Latest Data<br/>GET /people/:person_id]
+
+        FetchLatest --> CheckMapping{Exists in<br/>Mapping Table?}
+
+        CheckMapping -->|Yes| UpdateDT[Update DT Contact<br/>PUT /dt-posts/v2/contacts/:contact_id]
+        CheckMapping -->|No - Created| CreateDT[Create DT Contact<br/>POST /dt-posts/v2/contacts]
+
+        UpdateDT --> LogSuccess[Log Successful Sync<br/>Update last_sync_at]
+        CreateDT --> AddToMapping[Add to Mapping Table]
+        AddToMapping --> LogSuccess
+
+        CheckMapping -->|Deleted| ArchiveDT[Archive DT Contact<br/>Don't hard delete<br/>Set status: archived]
+        ArchiveDT --> LogSuccess
+
+        LogSuccess --> WebhookComplete[✓ Webhook Processed]
+
+        Note2[Note: Near real-time sync<br/>< 1 minute latency]
+        Webhook -.-> Note2
+    end
+
+    subgraph "Step 3: Nightly Reconciliation Job (Safety Net)"
+        Schedule[Cron: 2:00 AM Daily]
+
+        Schedule --> SyncWindow[Determine Sync Window<br/>last_reconciliation_time → now]
+
+        SyncWindow --> ChMChanges[Query ChMeetings<br/>GET /people?updated_since=:last_sync]
+
+        ChMChanges --> ChMRecords[(Changed Records<br/>from ChMeetings)]
+
+        ChMRecords --> DTChanges[Query Disciple.Tools<br/>GET /dt-posts/v2/contacts<br/>?modified_since=:last_sync]
+
+        DTChanges --> DTRecords[(Changed Records<br/>from DT)]
+
+        ChMRecords --> Compare{Compare & Detect Drift}
+        DTRecords --> Compare
+
+        Compare --> Drift{Found<br/>Discrepancies?}
+
+        Drift -->|Yes| ResolveDrift[Resolve Conflicts<br/>ChMeetings = Source of Truth<br/>for demographics]
+
+        ResolveDrift --> SyncMissing[Sync Missing Updates<br/>• Create/update records<br/>• Log conflicts for review]
+
+        Drift -->|No| ValidateCount[Validate Counts<br/>ChM count = DT count?]
+
+        ValidateCount --> CountMatch{Counts Match?}
+
+        CountMatch -->|Yes| ReconcileSuccess[✓ Reconciliation Complete<br/>No drift detected]
+        CountMatch -->|No| Alert[Alert Admin<br/>Unexpected count mismatch]
+
+        SyncMissing --> ReconcileSuccess
+        Alert --> ReconcileSuccess
+
+        ReconcileSuccess --> UpdateCheckpoint[Update last_reconciliation_time]
+
+        Note3[Note: Catches missed webhooks<br/>Validates data integrity]
+        Schedule -.-> Note3
+    end
+
+    subgraph "Rate Limit Handling & Error Retry"
+        RateLimit[API Rate Limit Hit]
+
+        RateLimit --> Backoff[Exponential Backoff<br/>• Wait 1s, 2s, 4s, 8s<br/>• Max 5 retries]
+
+        Backoff --> RequeueJob[Requeue Job<br/>with delay]
+
+        RequeueJob --> RetryLater[Process When<br/>Rate Limit Resets]
+
+        Error[Sync Error Encountered]
+
+        Error --> CheckRetry{Retry Count<br/>< Max?}
+
+        CheckRetry -->|Yes| RetryQueue[Add to Retry Queue<br/>Increment retry count]
+        CheckRetry -->|No| DeadLetter[Move to Dead Letter Queue<br/>Alert admin for manual review]
+
+        RetryQueue --> Backoff
+
+        Note4[Note: Handle transient failures<br/>Prevent data loss]
+        RateLimit -.-> Note4
+    end
+
+    subgraph "Cache Strategy (Performance Optimization)"
+        Cache[(Local Cache<br/>Redis/Memory)]
+
+        LookupRequest[API Lookup Request<br/>person_id → contact_id]
+
+        LookupRequest --> CheckCache{In Cache?}
+
+        CheckCache -->|Hit| ReturnCached[Return Cached Value<br/>Fast response]
+        CheckCache -->|Miss| QueryDB[Query Mapping Table]
+
+        QueryDB --> CacheResult[Cache Result<br/>TTL: 15 minutes]
+
+        CacheResult --> ReturnValue[Return Value]
+
+        WebhookComplete --> InvalidateCache[Invalidate Cache Entry<br/>for updated person_id]
+
+        Note5[Note: Reduce API calls<br/>Improve performance]
+        Cache -.-> Note5
+    end
+
+    %% Flow connections
+    BaselineComplete --> Webhook
+    WebhookComplete --> Schedule
+
+    %% Styling
+    classDef baseline fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+    classDef webhook fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef reconcile fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef error fill:#ffebee,stroke:#c62828,stroke-width:2px
+    classDef cache fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef note fill:#eeeeee,stroke:#757575,stroke-width:1px,stroke-dasharray: 5 5
+
+    class Baseline,ChMQuery,Transform,DTBulk,BaselineComplete baseline
+    class Webhook,Events,PersonCreated,PersonUpdated,ProcessEvent,UpdateDT,CreateDT,WebhookComplete webhook
+    class Schedule,SyncWindow,Compare,ReconcileSuccess,UpdateCheckpoint reconcile
+    class RateLimit,Error,Backoff,RetryQueue,DeadLetter error
+    class Cache,CheckCache,CacheResult,InvalidateCache cache
+    class Note1,Note2,Note3,Note4,Note5 note

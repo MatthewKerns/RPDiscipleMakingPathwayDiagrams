@@ -1,0 +1,109 @@
+%% Guest Signup - Integration Workflow Sequence
+%% Source: Part 4, Section 5.1 (Pages 17-18)
+
+sequenceDiagram
+    participant Guest as Guest/Visitor
+    participant UI as Pathway UI<br/>(WordPress)
+    participant API as WP REST API<br/>/rp-pathway/v1
+    participant IntSvc as Integration Service<br/>(Middleware)
+    participant ChMAPI as ChMeetings API
+    participant ChMDB as ChMeetings DB
+    participant DTAPI as Disciple.Tools API
+    participant DTDB as DT Database
+    participant Email as Email Service
+    participant Admin as Pathway Admin
+
+    Note over Guest,Admin: Guest Signup Flow with Full Integration
+
+    Guest->>UI: Fill signup form<br/>(name, email, phone, language,<br/>wants_companion)
+    UI->>UI: Validate input<br/>(required fields, email format)
+
+    UI->>API: POST /signups<br/>{waypoint_id, name, email,<br/>phone, language, notes}
+
+    API->>API: Sanitize & validate
+    API->>IntSvc: Forward signup data
+
+    Note over IntSvc: Step 1: Deduplicate & Upsert to ChMeetings
+
+    IntSvc->>IntSvc: Check mapping table<br/>by email/phone
+
+    alt Person exists in mapping
+        IntSvc->>ChMAPI: GET /people/{person_id}
+        ChMAPI->>ChMDB: Query person
+        ChMDB-->>ChMAPI: Person data
+        ChMAPI-->>IntSvc: Existing person
+        IntSvc->>ChMAPI: PUT /people/{person_id}<br/>Update: pathway_interest,<br/>language, last_contact
+    else New person
+        IntSvc->>ChMAPI: POST /people<br/>{firstName, lastName,<br/>email, phone, language}
+        ChMAPI->>ChMDB: Create person
+        ChMDB-->>ChMAPI: New person_id
+        ChMAPI-->>IntSvc: person_id = 999
+        IntSvc->>IntSvc: Add to mapping table<br/>person_id: 999
+    end
+
+    ChMAPI-->>IntSvc: ChMeetings person_id
+
+    Note over IntSvc: Step 2: Handle Minor + Guardian (if applicable)
+
+    alt Guest is minor
+        IntSvc->>ChMAPI: POST /people<br/>{guardian info}
+        ChMAPI-->>IntSvc: guardian_person_id
+        IntSvc->>ChMAPI: POST /families<br/>{child_id, guardian_id,<br/>relationship}
+        ChMAPI-->>IntSvc: Family created
+    end
+
+    Note over IntSvc: Step 3: Create/Update DT Contact
+
+    IntSvc->>DTAPI: POST /dt-posts/v2/contacts<br/>{title: name,<br/>contact_email, contact_phone,<br/>chmeetings_person_id: 999,<br/>preferred_language,<br/>rp_waypoint_interest}
+
+    DTAPI->>DTAPI: Check for duplicate<br/>by email/phone
+
+    alt Contact exists
+        DTAPI->>DTDB: Update contact<br/>Add waypoint tag
+    else New contact
+        DTAPI->>DTDB: Create new contact
+    end
+
+    DTDB-->>DTAPI: Contact ID
+    DTAPI-->>IntSvc: dt_contact_id = 555
+
+    IntSvc->>IntSvc: Update mapping table<br/>{person_id: 999,<br/>dt_contact_id: 555}
+
+    Note over IntSvc: Step 4: Create Intake Activity in DT
+
+    IntSvc->>DTAPI: POST /dt-posts/v2/contacts/{555}/comments<br/>{comment: "Pathway intake:<br/>Interested in {waypoint_name}"}
+    DTAPI->>DTDB: Log activity
+    DTDB-->>DTAPI: Activity logged
+    DTAPI-->>IntSvc: Success
+
+    alt Wants companion
+        IntSvc->>DTAPI: POST /dt-posts/v2/contacts/{555}<br/>Add tag: needs_companion<br/>Set status: Dispatch Needed
+        DTAPI->>DTDB: Update contact
+        DTDB-->>DTAPI: Updated
+    end
+
+    Note over IntSvc: Step 5: Store signup in WordPress
+
+    IntSvc->>API: Create signup record<br/>in wp_rp_signups
+    API->>API: INSERT INTO wp_rp_signups<br/>{waypoint_id, name, email,<br/>chmeetings_person_id: 999,<br/>status: 'pending'}
+    API-->>IntSvc: signup_id = 456
+
+    Note over IntSvc: Step 6: Notifications
+
+    IntSvc->>Email: Send confirmation to guest<br/>Subject: Thanks for signing up!<br/>Body: Next steps, resources
+    Email-->>Guest: Confirmation email
+
+    IntSvc->>Email: Notify pathway admin<br/>Subject: New signup: {name}<br/>Body: Waypoint, contact info,<br/>links to ChM & DT
+    Email-->>Admin: Admin notification
+
+    IntSvc->>Admin: Dashboard alert<br/>(optional: Slack, webhook)
+
+    Note over IntSvc: Step 7: Return response
+
+    IntSvc-->>API: {success: true,<br/>signup_id: 456,<br/>message: "Thank you!",<br/>next_steps: [...]}
+
+    API-->>UI: Success response
+
+    UI->>Guest: Display confirmation<br/>+ Recommended next steps
+
+    Note over Guest,Admin: Complete - Guest in ChMeetings, DT, and WP

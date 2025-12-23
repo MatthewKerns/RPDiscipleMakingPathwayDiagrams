@@ -1,0 +1,66 @@
+%% User Journey: Member Tracks Progress
+%% Source: Part 1, Section 6.B (Page 4)
+
+graph TD
+    Start([Member Visits Pathway Map]) --> Login[Login to Account]
+
+    Login --> LoadMap[Map Loads with<br/>Personal Progress Markers]
+
+    LoadMap --> ViewProgress{View Map}
+
+    ViewProgress --> |See Progress Indicators| Indicators[Visual Indicators:<br/>✓ Completed<br/>⏳ In Progress<br/>• Not Started<br/>⭐ Recommended Next]
+
+    ViewProgress --> |Select Waypoint| TapWaypoint[Tap/Click Waypoint]
+
+    TapWaypoint --> DetailPanel[Waypoint Detail Panel<br/>+ Progress Controls]
+
+    DetailPanel --> ViewDetails{Review}
+
+    ViewDetails --> |Read Content| Content[• Purpose<br/>• Expectations<br/>• Resources<br/>• Prerequisites]
+
+    ViewDetails --> |Check Status| CurrentStatus[Current Status:<br/>Not Started / In Progress / Completed]
+
+    Content --> DecideAction{What Action?}
+    CurrentStatus --> DecideAction
+
+    DecideAction --> |Ready to Start| MarkStarted[Click 'Mark as Started']
+    DecideAction --> |Still Working| AddNotes[Add Personal Notes<br/>Optional]
+    DecideAction --> |Finished| MarkCompleted[Click 'Mark as Completed']
+    DecideAction --> |Not Ready| ViewProgress
+
+    MarkStarted --> UpdateDB[Update Progress:<br/>Status = 'In Progress'<br/>Started Date = Today]
+
+    AddNotes --> SaveNotes[Save Notes to Profile]
+
+    MarkCompleted --> UpdateComplete[Update Progress:<br/>Status = 'Completed'<br/>Completed Date = Today]
+
+    UpdateDB --> RefreshMap[Map Refreshes]
+    SaveNotes --> RefreshMap
+    UpdateComplete --> RefreshMap
+
+    RefreshMap --> ShowUpdated[Updated Progress Visible:<br/>• Status changed<br/>• Next waypoint highlighted<br/>• Progress % updated]
+
+    ShowUpdated --> Recommended[🌟 Recommended Next Step<br/>Highlighted on Map]
+
+    Recommended --> NextAction{Continue?}
+
+    NextAction --> |Explore Next Step| TapWaypoint
+    NextAction --> |Review Progress| MyNextSteps[Go to 'My Next Steps' Page]
+    NextAction --> |Done for Now| End([Logout/Exit])
+
+    MyNextSteps --> Dashboard[Personal Dashboard:<br/>• All waypoints in progress<br/>• Completed waypoints<br/>• Recommended next steps<br/>• Companion assignments]
+
+    Dashboard --> NextAction
+
+    %% Styling
+    classDef auth fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+    classDef view fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef action fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef update fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef success fill:#c8e6c9,stroke:#2e7d32,stroke-width:2px
+
+    class Login,LoadMap auth
+    class ViewProgress,DetailPanel,Content,CurrentStatus,Dashboard view
+    class TapWaypoint,MarkStarted,AddNotes,MarkCompleted action
+    class UpdateDB,SaveNotes,UpdateComplete,RefreshMap update
+    class ShowUpdated,Recommended,MyNextSteps success

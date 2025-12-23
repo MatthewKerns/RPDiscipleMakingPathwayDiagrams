@@ -1,0 +1,79 @@
+%% RP Pathway REST API Endpoints
+%% Source: Part 2, Section 6 (Page 8)
+
+graph TB
+    subgraph "API Base: /rp-pathway/v1"
+        API[RP Pathway REST API]
+    end
+
+    subgraph "Public Endpoints (No Auth Required)"
+        PubWaypoints[GET /waypoints<br/>List all waypoints with filters]
+        PubWaypointDetail[GET /waypoints/:id<br/>Get single waypoint detail]
+        PubSignup[POST /signups<br/>Guest-friendly signup]
+    end
+
+    subgraph "Authenticated Endpoints (Member Login)"
+        AuthProgress[GET /me/progress<br/>Get my progress across all waypoints]
+        AuthUpdateProgress[POST /me/progress<br/>Update progress on a waypoint<br/>• Start waypoint<br/>• Mark complete<br/>• Add personal notes]
+        AuthCompanion[POST /me/companion-offers<br/>Offer to mentor/walk with others<br/>• Availability<br/>• Languages<br/>• Preferences]
+    end
+
+    subgraph "Admin Endpoints (Pathway Admin Role)"
+        AdminSignups[GET /admin/signups<br/>List all signups with filters<br/>• By waypoint<br/>• By status<br/>• By date range<br/>• Export to CSV]
+        AdminMatches[POST /admin/matches<br/>Create mentor-seeker match<br/>• Assign companion<br/>• Send notifications]
+        AdminStats[GET /admin/stats<br/>Dashboard metrics<br/>• Signup counts<br/>• Completion rates<br/>• Bottlenecks]
+    end
+
+    subgraph "Request/Response Details"
+        Auth[Authentication Methods:<br/>• WordPress Cookie + REST Nonce<br/>• JWT for external integrations<br/>• Application Passwords server-to-server]
+
+        Validation[Input Validation:<br/>• Sanitize all text fields<br/>• Validate email/phone<br/>• Check required fields<br/>• Rate limiting]
+
+        Perms[Permission Checks:<br/>• Public: No restrictions<br/>• Authenticated: is_user_logged_in<br/>• Admin: manage_rp_pathway capability]
+    end
+
+    %% API Flow
+    API --> PubWaypoints
+    API --> PubWaypointDetail
+    API --> PubSignup
+
+    API --> Auth
+    Auth --> AuthProgress
+    Auth --> AuthUpdateProgress
+    Auth --> AuthCompanion
+
+    Auth --> Perms
+    Perms --> AdminSignups
+    Perms --> AdminMatches
+    Perms --> AdminStats
+
+    %% Validation applies to all
+    Validation -.-> PubSignup
+    Validation -.-> AuthUpdateProgress
+    Validation -.-> AuthCompanion
+    Validation -.-> AdminMatches
+
+    %% Example Request/Response
+    subgraph "Example: POST /signups"
+        ReqExample["Request Body:<br/>waypoint_id: 123<br/>name: 'John Doe'<br/>email: 'john@example.com'<br/>phone: '555-1234'<br/>language: 'en'<br/>wants_companion: true"]
+
+        ResExample["Response:<br/>success: true<br/>signup_id: 456<br/>message: 'Thank you!'<br/>next_steps: [...]<br/>confirmation_sent: true"]
+    end
+
+    PubSignup --> ReqExample
+    ReqExample --> ResExample
+
+    %% Styling
+    classDef api fill:#e1f5ff,stroke:#0288d1,stroke-width:3px
+    classDef public fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef auth fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef admin fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef details fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+    classDef example fill:#eeeeee,stroke:#757575,stroke-width:1px
+
+    class API api
+    class PubWaypoints,PubWaypointDetail,PubSignup public
+    class AuthProgress,AuthUpdateProgress,AuthCompanion auth
+    class AdminSignups,AdminMatches,AdminStats admin
+    class Auth,Validation,Perms details
+    class ReqExample,ResExample example

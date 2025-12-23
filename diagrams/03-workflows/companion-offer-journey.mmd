@@ -1,0 +1,84 @@
+%% User Journey: Member Offers to Walk with Others (Companion)
+%% Source: Part 1, Section 6.C (Page 4)
+
+graph TD
+    Start([Member Visits Pathway Map]) --> Login[Login to Account]
+
+    Login --> LoadMap[Browse Pathway Map]
+
+    LoadMap --> SelectWaypoint{Choose Waypoint<br/>to Mentor}
+
+    SelectWaypoint --> |Already Completed| TapWaypoint[Tap/Click Waypoint<br/>Example: 'Gospel of John']
+    SelectWaypoint --> |View All Options| ViewAll[Browse All Waypoints]
+
+    ViewAll --> TapWaypoint
+
+    TapWaypoint --> DetailPanel[Waypoint Detail Panel<br/>with Companion Options]
+
+    DetailPanel --> ViewStatus[View Personal Status:<br/>✓ Completed ✓<br/>Can Offer to Mentor]
+
+    ViewStatus --> CompanionSection[Companion/Mentor Section]
+
+    CompanionSection --> Toggle[Toggle Switch:<br/>'I can walk with someone<br/>through this waypoint']
+
+    Toggle --> ToggleOn{Enable Companion Offer?}
+
+    ToggleOn --> |No| DetailPanel
+    ToggleOn --> |Yes| AvailabilityForm[Fill Availability Details]
+
+    AvailabilityForm --> FormFields[Enter Details:<br/>• Available Time Windows<br/>• Preferred Days<br/>• Language Preference<br/>• Gender Preference<br/>  if appropriate<br/>• Max # of Mentees<br/>• Notes/Experience]
+
+    FormFields --> Submit[Submit Companion Offer]
+
+    Submit --> ProcessOffer[Processing...]
+
+    ProcessOffer --> Confirmation[✓ Confirmation:<br/>'Thank you for offering<br/>to walk with others!']
+
+    Confirmation --> Backend[Backend Actions:<br/>• Save companion offer<br/>• Set status = Active<br/>• Add to mentor pool]
+
+    Backend --> NotifyAdmin[Notify Pathway Admin:<br/>Email/Dashboard Alert]
+
+    NotifyAdmin --> AdminDashboard[Admin Sees New Offer:<br/>• Mentor name<br/>• Waypoint expertise<br/>• Availability<br/>• Can match with seekers]
+
+    AdminDashboard --> Matching{Admin Matching Workflow}
+
+    Matching --> |Find Seeker| MatchProcess[Admin Reviews:<br/>• Seeker who requested help<br/>• Seeker preferences<br/>• Match criteria]
+
+    MatchProcess --> CreateMatch[Create Match:<br/>Assign Mentor to Seeker]
+
+    CreateMatch --> Notifications[Send Notifications:<br/>• Email to Mentor<br/>• Email to Seeker<br/>• Include contact info<br/>• Next steps]
+
+    Notifications --> MentorView[Mentor Dashboard Shows:<br/>• New mentee assignment<br/>• Mentee contact info<br/>• Waypoint context<br/>• Messaging option]
+
+    MentorView --> Engagement[Mentor & Mentee Connect:<br/>• Schedule first meeting<br/>• Begin journey together<br/>• Track progress]
+
+    Engagement --> Ongoing[Ongoing Mentorship:<br/>• Update progress in system<br/>• Log coaching notes<br/>  in Disciple.Tools<br/>• Mark milestones]
+
+    Ongoing --> Complete{Waypoint Completed?}
+
+    Complete --> |Yes| MarkComplete[Mark Mentorship Complete]
+    Complete --> |Still Working| Ongoing
+
+    MarkComplete --> End([Success!<br/>Mentor Available<br/>for New Match])
+
+    %% Alternative: Seeker didn't match yet
+    Matching --> |No Seeker Yet| WaitingPool[Mentor Added to<br/>Waiting Pool]
+
+    WaitingPool --> AutoNotify[Auto-notify when<br/>seeker signs up]
+
+    AutoNotify --> MatchProcess
+
+    %% Styling
+    classDef auth fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+    classDef browse fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef offer fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef admin fill:#ffe0b2,stroke:#ef6c00,stroke-width:2px
+    classDef match fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef active fill:#c8e6c9,stroke:#2e7d32,stroke-width:2px
+
+    class Login,LoadMap auth
+    class SelectWaypoint,ViewAll,TapWaypoint,DetailPanel,ViewStatus browse
+    class CompanionSection,Toggle,AvailabilityForm,FormFields,Submit offer
+    class ProcessOffer,Backend,NotifyAdmin,AdminDashboard,Matching admin
+    class MatchProcess,CreateMatch,Notifications,WaitingPool,AutoNotify match
+    class MentorView,Engagement,Ongoing,MarkComplete active

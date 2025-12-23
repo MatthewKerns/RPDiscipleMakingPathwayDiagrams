@@ -1,0 +1,145 @@
+%% Companion/Mentor Matching Workflow Sequence
+%% Source: Part 4, Section 5.3 (Pages 18-19)
+
+sequenceDiagram
+    participant Seeker as Seeker<br/>(Needs Companion)
+    participant Mentor as Mentor<br/>(Offers to Help)
+    participant UI as Pathway UI
+    participant API as WP REST API
+    participant IntSvc as Integration Service
+    participant DTAPI as Disciple.Tools API
+    participant DTDB as DT Database
+    participant Dispatcher as Admin/Dispatcher
+    participant Email as Email Service
+
+    Note over Seeker,Email: Part 1: Seeker Requests Companion
+
+    Seeker->>UI: Sign up for waypoint<br/>Check: "I want someone<br/>to walk with me"
+
+    UI->>API: POST /signups<br/>{..., wants_companion: true}
+
+    API->>IntSvc: Forward request
+
+    IntSvc->>DTAPI: POST /dt-posts/v2/contacts/{seeker_contact_id}<br/>Add tag: needs_companion<br/>Set status: Dispatch Needed
+
+    DTAPI->>DTDB: Update contact<br/>Add to dispatch queue
+    DTDB-->>DTAPI: Updated
+    DTAPI-->>IntSvc: Success
+
+    IntSvc->>Email: Notify dispatcher
+    Email-->>Dispatcher: "New companion request:<br/>{seeker_name} for {waypoint}"
+
+    Note over Seeker,Email: Part 2: Mentor Offers to Help
+
+    Mentor->>UI: View completed waypoint<br/>Click "I can walk with someone"
+
+    UI->>API: POST /me/companion-offers<br/>{waypoint_id,<br/>languages: 'en, vi',<br/>availability: {...},<br/>max_mentees: 2}
+
+    API->>API: Validate:<br/>• User has completed waypoint<br/>• Not already at max mentees
+
+    API->>API: INSERT INTO wp_rp_companion_offers<br/>{user_id, waypoint_id,<br/>languages, availability,<br/>active: true}
+
+    API->>IntSvc: Forward offer
+
+    IntSvc->>IntSvc: Get DT contact_id<br/>for mentor
+
+    IntSvc->>DTAPI: POST /dt-posts/v2/contacts/{mentor_contact_id}<br/>Add tag: mentor_available<br/>Add custom field:<br/>mentor_waypoints: [{waypoint_id}]
+
+    DTAPI->>DTDB: Update contact
+    DTDB-->>DTAPI: Updated
+    DTAPI-->>IntSvc: Success
+
+    IntSvc->>Email: Notify dispatcher
+    Email-->>Dispatcher: "New mentor offer:<br/>{mentor_name} for {waypoint}"
+
+    Note over Dispatcher: Part 3: Admin Matching Workflow
+
+    Dispatcher->>DTAPI: GET /dt-posts/v2/contacts<br/>?tags=needs_companion<br/>&status=Dispatch Needed
+
+    DTAPI->>DTDB: Query seekers
+    DTDB-->>DTAPI: List of seekers
+    DTAPI-->>Dispatcher: Seeker list
+
+    Dispatcher->>DTAPI: GET /dt-posts/v2/contacts<br/>?tags=mentor_available<br/>&waypoint={waypoint_id}
+
+    DTAPI->>DTDB: Query mentors
+    DTDB-->>DTAPI: List of available mentors
+    DTAPI-->>Dispatcher: Mentor list
+
+    Note over Dispatcher: Review & match based on:<br/>• Waypoint compatibility<br/>• Language match<br/>• Availability alignment<br/>• Gender preferences<br/>• Current mentee load
+
+    Dispatcher->>Dispatcher: Select match:<br/>Seeker: Jane Doe<br/>Mentor: John Smith<br/>Waypoint: Gospel of John
+
+    Dispatcher->>DTAPI: POST /dt-posts/v2/contacts/{seeker_contact_id}<br/>Assign to: mentor_user_id<br/>Update status: Active<br/>Add comment: "Matched with John Smith"
+
+    DTAPI->>DTDB: Create assignment
+    DTDB-->>DTAPI: Assignment created
+
+    Dispatcher->>API: POST /admin/matches<br/>{seeker_user_id,<br/>companion_user_id,<br/>waypoint_id}
+
+    API->>API: INSERT INTO wp_rp_matches<br/>{seeker_user_id,<br/>companion_user_id,<br/>waypoint_id,<br/>status: 'pending'}
+
+    API-->>Dispatcher: match_id = 888
+
+    Note over Dispatcher: Step 4: Notifications
+
+    Dispatcher->>Email: Send to mentor<br/>Subject: New mentee assignment<br/>Body: Seeker name, contact,<br/>waypoint context,<br/>suggested first steps
+
+    Email-->>Mentor: Mentor notification
+
+    Dispatcher->>Email: Send to seeker<br/>Subject: Companion assigned!<br/>Body: Mentor name, contact,<br/>what to expect,<br/>icebreaker questions
+
+    Email-->>Seeker: Seeker notification
+
+    Note over Seeker,Mentor: Part 5: Mentor & Seeker Connect
+
+    Mentor->>Seeker: Email/phone:<br/>"Hi Jane! I'm excited to<br/>walk through Gospel of John<br/>with you. When works for<br/>an intro call?"
+
+    Seeker->>Mentor: "Great! How about<br/>Tuesday at 7pm?"
+
+    Mentor->>Seeker: "Perfect! I'll send<br/>a calendar invite."
+
+    Note over Mentor: Part 6: Ongoing Mentorship
+
+    Mentor->>DTAPI: POST /dt-posts/v2/contacts/{seeker_contact_id}/comments<br/>"Had first meeting.<br/>Discussed chapters 1-3.<br/>Next: Read chapters 4-6."
+
+    DTAPI->>DTDB: Log coaching note
+    DTDB-->>DTAPI: Note saved
+
+    loop Regular check-ins
+        Mentor->>Seeker: Weekly meeting
+        Mentor->>DTAPI: Log progress notes
+        DTAPI->>DTDB: Update activity
+    end
+
+    Note over Seeker,Mentor: Part 7: Completion
+
+    alt Waypoint completed
+        Mentor->>API: POST /me/progress<br/>{seeker_user_id,<br/>waypoint_id,<br/>status: 'completed'}
+
+        API->>API: UPDATE wp_rp_progress<br/>SET status = 'completed',<br/>completed_at = NOW()
+
+        API->>IntSvc: Mark match complete
+
+        IntSvc->>API: UPDATE wp_rp_matches<br/>SET status = 'completed',<br/>completed_at = NOW()
+
+        IntSvc->>DTAPI: POST /dt-posts/v2/contacts/{seeker_contact_id}<br/>Update status: Established<br/>Add tag: completed_{waypoint_slug}
+
+        DTAPI->>DTDB: Update contact
+        DTDB-->>DTAPI: Updated
+
+        IntSvc->>Email: Celebration email to both<br/>Subject: Congratulations!<br/>Body: Milestone achieved,<br/>suggested next steps
+
+        Email-->>Mentor: Completion notification
+        Email-->>Seeker: Completion notification
+
+        Note over Mentor: Mentor now available<br/>for new match
+    end
+
+    Note over Seeker,Email: Optional: Write-back to ChMeetings
+
+    IntSvc->>IntSvc: Get ChMeetings person_id<br/>for seeker
+
+    IntSvc->>IntSvc: ChMeetings API<br/>PUT /people/{person_id}<br/>Update custom field:<br/>pathway_stage = 'Chair 1'<br/>completed_waypoints += '{waypoint}'
+
+    Note over Seeker,Email: Complete - Seeker mentored & progressing

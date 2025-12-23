@@ -1,0 +1,125 @@
+%% Cohort Registration - Integration Workflow Sequence
+%% Source: Part 4, Section 5.2 (Page 18)
+
+sequenceDiagram
+    participant Member as Member/Guest
+    participant UI as Pathway UI
+    participant API as WP REST API
+    participant IntSvc as Integration Service
+    participant ChMAPI as ChMeetings API
+    participant ChMDB as ChMeetings DB
+    participant DTAPI as Disciple.Tools API
+    participant DTDB as DT Database
+    participant Email as Email Service
+    participant Leader as Cohort Leader
+
+    Note over Member,Leader: Member Signs Up for Specific Cohort Date
+
+    Member->>UI: Browse waypoint<br/>See "Upcoming Cohorts"
+
+    UI->>API: GET /waypoints/{id}/cohorts
+    API->>API: Query wp_rp_cohorts<br/>WHERE waypoint_id = {id}<br/>AND status = 'open'
+    API-->>UI: [{cohort_id, name,<br/>start_date, location,<br/>leader, spots_available}]
+
+    UI->>Member: Display available cohorts<br/>Example: "Gospel of John Study<br/>Starts Jan 15, 6-8pm<br/>Led by Pastor Mike"
+
+    Member->>UI: Select cohort<br/>Click "Sign up for this cohort"
+
+    UI->>API: POST /cohorts/{cohort_id}/register<br/>{member_email, phone, notes}
+
+    API->>API: Validate:<br/>• Cohort not full<br/>• Valid contact info
+
+    API->>IntSvc: Forward registration
+
+    Note over IntSvc: Step 1: Register in ChMeetings Event
+
+    IntSvc->>IntSvc: Get ChMeetings person_id<br/>from mapping table
+
+    alt ChMeetings Event exists for cohort
+        IntSvc->>ChMAPI: GET /events/{event_id}
+        ChMAPI-->>IntSvc: Event details
+
+        IntSvc->>ChMAPI: POST /events/{event_id}/registrations<br/>{person_id, notes}
+        ChMAPI->>ChMDB: Create event registration
+        ChMDB-->>ChMAPI: Registration created
+        ChMAPI-->>IntSvc: Success
+    else No ChMeetings event (use embedded form)
+        Note over IntSvc: Alternative: Direct member to<br/>embedded ChMeetings form
+        IntSvc->>UI: Return embedded_form_url
+        UI->>Member: Display ChMeetings form iframe
+        Member->>ChMAPI: Submit registration directly
+    end
+
+    Note over IntSvc: Step 2: Add to DT Cohort Group
+
+    IntSvc->>IntSvc: Map cohort_id to DT group_id
+
+    alt DT Group exists
+        IntSvc->>DTAPI: GET /dt-posts/v2/groups/{group_id}
+        DTAPI-->>IntSvc: Group details
+    else Create new DT Group
+        IntSvc->>DTAPI: POST /dt-posts/v2/groups<br/>{name: cohort_name,<br/>group_type: cohort,<br/>start_date, leader,<br/>chmeetings_event_id}
+        DTAPI->>DTDB: Create group
+        DTDB-->>DTAPI: group_id = 777
+        DTAPI-->>IntSvc: New group created
+
+        IntSvc->>IntSvc: Update cohort mapping<br/>{cohort_id: 123,<br/>dt_group_id: 777}
+    end
+
+    Note over IntSvc: Add member to group
+
+    IntSvc->>IntSvc: Get DT contact_id<br/>for this member
+
+    IntSvc->>DTAPI: POST /dt-posts/v2/groups/{777}/members<br/>{contact_id}
+    DTAPI->>DTDB: Add member to group
+    DTDB-->>DTAPI: Member added
+    DTAPI-->>IntSvc: Success
+
+    Note over IntSvc: Step 3: Assign Coach/Dispatcher
+
+    IntSvc->>DTAPI: POST /dt-posts/v2/groups/{777}<br/>{assigned_to: leader_user_id}
+    DTAPI->>DTDB: Assign group leader
+    DTDB-->>DTAPI: Leader assigned
+    DTAPI-->>IntSvc: Success
+
+    Note over IntSvc: Step 4: Update WordPress cohort record
+
+    IntSvc->>API: UPDATE wp_rp_cohorts<br/>SET current_participants += 1<br/>WHERE cohort_id = 123
+
+    API->>API: Update cohort<br/>Check if full
+
+    alt Cohort now full
+        API->>API: UPDATE status = 'full'
+        API->>IntSvc: Cohort is now full
+        IntSvc->>ChMAPI: PUT /events/{event_id}<br/>Set registration_status = closed
+    end
+
+    API-->>IntSvc: Cohort updated
+
+    Note over IntSvc: Step 5: Create progress record
+
+    IntSvc->>API: POST to wp_rp_progress<br/>{user_id, waypoint_id,<br/>status: 'in_progress',<br/>started_at: cohort_start_date}
+    API-->>IntSvc: Progress record created
+
+    Note over IntSvc: Step 6: Notifications
+
+    IntSvc->>Email: Send confirmation to member<br/>Subject: You're registered!<br/>Body: Cohort details,<br/>what to prepare,<br/>leader contact
+
+    Email-->>Member: Confirmation email
+
+    IntSvc->>Email: Notify cohort leader<br/>Subject: New participant<br/>Body: Member name,<br/>contact info,<br/>current roster
+
+    Email-->>Leader: Leader notification
+
+    Note over IntSvc: Step 7: Return response
+
+    IntSvc-->>API: {success: true,<br/>cohort_name,<br/>start_date,<br/>calendar_invite_url,<br/>preparation_resources}
+
+    API-->>UI: Success response
+
+    UI->>Member: Display confirmation<br/>+ Add to calendar option<br/>+ Preparation checklist
+
+    Note over Member,Leader: Complete - Member enrolled in cohort across all systems
+
+    %% Keep metadata in sync
+    Note over ChMDB,DTDB: Data Division:<br/>ChMeetings = Official attendance<br/>DT = Coaching, notes, progress<br/>WordPress = Public schedule

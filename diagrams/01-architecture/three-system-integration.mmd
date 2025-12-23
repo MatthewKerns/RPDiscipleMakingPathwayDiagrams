@@ -1,0 +1,96 @@
+%% RP Disciplemaking Pathway - Three-System Integration Architecture
+%% Source: Part 4, Hybrid Backend Integration (Pages 14-15)
+
+graph TB
+    subgraph "Member-Facing Layer"
+        User[User/Member]
+        Browser[Web Browser]
+        PathwayUI[Pathway Map UI<br/>WordPress + Divi<br/>Interactive Map + Waypoint Details]
+    end
+
+    subgraph "Integration Layer (Middleware)"
+        IntService[Integration Service<br/>Node/Python Service]
+        RestAPI[WordPress REST API<br/>/rp-pathway/v1/*]
+        Auth[Authentication<br/>Cookie + Nonce<br/>JWT for API]
+        Queue[Queue + Retry Logic<br/>Rate Limit Handling]
+    end
+
+    subgraph "System of Record: ChMeetings"
+        ChMAPI[ChMeetings API<br/>api.chmeetings.com]
+        PeopleAPI[People API<br/>Create/Read/Update]
+        FamilyAPI[Families API<br/>Guardian Relationships]
+        GroupAPI[Groups API<br/>Read-Only]
+        ChMWebhook[Webhooks<br/>People Created/Updated/Deleted]
+        ChMDB[(ChMeetings Database<br/>Canonical People Directory)]
+    end
+
+    subgraph "Discipleship Backend: Disciple.Tools"
+        DTAPI[Disciple.Tools API<br/>dt-posts v2]
+        Contacts[Contacts<br/>Create/Update]
+        DTGroups[Groups<br/>Cohorts & Teams]
+        Comments[Comments/Activity Log<br/>Coaching Notes]
+        MagicLink[Magic Link Micro-Apps<br/>Member Updates]
+        DTDB[(Disciple.Tools Database<br/>Coaching & Workflows)]
+    end
+
+    subgraph "Key Data Flows"
+        IDMap[ID Mapping Table<br/>ChMeetings Person ID ↔<br/>Disciple.Tools Contact ID]
+        Sync[Sync Strategy<br/>1. Baseline Sync<br/>2. Webhook Updates<br/>3. Nightly Reconciliation]
+    end
+
+    %% User → UI
+    User --> Browser
+    Browser --> PathwayUI
+
+    %% UI → Integration Layer
+    PathwayUI --> RestAPI
+    RestAPI --> Auth
+    Auth --> IntService
+    IntService --> Queue
+
+    %% Integration → ChMeetings (Write)
+    Queue -->|"Guest Signup<br/>(Upsert Person)"| PeopleAPI
+    Queue -->|"Minor + Guardian<br/>(Create Family)"| FamilyAPI
+    PeopleAPI --> ChMDB
+    FamilyAPI --> ChMDB
+
+    %% ChMeetings → Integration (Read/Webhook)
+    ChMDB --> ChMWebhook
+    ChMWebhook -->|"Person Changed"| IntService
+    GroupAPI -->|"Read Groups"| IntService
+
+    %% Integration → Disciple.Tools (Write)
+    IntService -->|"Create/Update Contact<br/>+ chmeetings_person_id"| Contacts
+    IntService -->|"Create Cohort Group"| DTGroups
+    IntService -->|"Log Intake Activity"| Comments
+    Contacts --> DTDB
+    DTGroups --> DTDB
+    Comments --> DTDB
+
+    %% Disciple.Tools → Integration (Read)
+    DTDB --> MagicLink
+    MagicLink -->|"Member Progress Update"| IntService
+
+    %% ID Mapping & Sync
+    IntService <--> IDMap
+    IntService --> Sync
+    Sync -->|"Baseline"| ChMAPI
+    Sync -->|"Reconcile"| DTAPI
+
+    %% Data Authority Indicators
+    ChMDB -.->|"Authoritative for:<br/>• Person Identity<br/>• Household/Family<br/>• Official Registrations"| ChMAPI
+    DTDB -.->|"Authoritative for:<br/>• Coaching Notes<br/>• Mentor Assignment<br/>• Workflow Status"| DTAPI
+    PathwayUI -.->|"Authoritative for:<br/>• Waypoint Content<br/>• Pathway Tracks<br/>• Public UI"| RestAPI
+
+    %% Styling
+    classDef memberFacing fill:#e1f5ff,stroke:#0288d1,stroke-width:2px
+    classDef integration fill:#fff9c4,stroke:#f57f17,stroke-width:2px
+    classDef chMeetings fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef discipleTools fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef dataFlow fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+
+    class User,Browser,PathwayUI memberFacing
+    class IntService,RestAPI,Auth,Queue integration
+    class ChMAPI,PeopleAPI,FamilyAPI,GroupAPI,ChMWebhook,ChMDB chMeetings
+    class DTAPI,Contacts,DTGroups,Comments,MagicLink,DTDB discipleTools
+    class IDMap,Sync dataFlow
